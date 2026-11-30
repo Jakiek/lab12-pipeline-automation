@@ -96,8 +96,25 @@ def retail_pipeline():
         finally:
             con.close()
 
+    @task
+    def export_monthly_revenue() -> str:
+        """Exercise 6: write the BI mart to a CSV file for business users."""
+        import duckdb
+
+        export_dir = LAB_HOME / "data" / "export"
+        export_dir.mkdir(parents=True, exist_ok=True)
+        out = export_dir / "monthly_revenue.csv"
+        con = duckdb.connect(str(DB_PATH), read_only=True)
+        try:
+            con.execute(f"COPY dw.mart_monthly_revenue TO '{out}' (HEADER, DELIMITER ',')")
+            n = con.execute("SELECT count(*) FROM dw.mart_monthly_revenue").fetchone()[0]
+        finally:
+            con.close()
+        print(f"Exported {n} rows to {out}")
+        return str(out)                    # file path -> XCom
+
     loaded = extract_load(check_source_files())
-    loaded >> dbt_run >> dbt_test >> report()
+    loaded >> dbt_run >> dbt_test >> report() >> export_monthly_revenue()
 
 
 retail_pipeline()
